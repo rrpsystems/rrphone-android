@@ -287,7 +287,7 @@ fun RoundActionButton(
     }
 }
 
-/** Botão circular grande colorido (atender / desligar). */
+/** Botão circular grande colorido (desligar). */
 @Composable
 fun BigCircleButton(icon: ImageVector, color: Color, description: String, onClick: () -> Unit) {
     Box(

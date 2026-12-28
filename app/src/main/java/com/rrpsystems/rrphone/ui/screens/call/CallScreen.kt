@@ -25,6 +25,7 @@ import com.rrpsystems.rrphone.core.sip.CallPhase
 import com.rrpsystems.rrphone.ui.components.BigCircleButton
 import com.rrpsystems.rrphone.ui.components.Dialpad
 import com.rrpsystems.rrphone.ui.components.RoundActionButton
+import com.rrpsystems.rrphone.ui.components.SlideToAnswer
 import com.rrpsystems.rrphone.ui.components.rememberElapsed
 import com.rrpsystems.rrphone.ui.theme.Rrp
 
@@ -182,10 +183,11 @@ fun CallScreen(
         Spacer(Modifier.height(40.dp))
 
         if (ui.phase == CallPhase.Incoming) {
-            Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-                LabeledCircle("Recusar") { BigCircleButton(Icons.Default.CallEnd, Rrp.Red, "Recusar", CallManager::decline) }
-                LabeledCircle("Atender") { BigCircleButton(Icons.Default.Call, Rrp.Green, "Atender", CallManager::answer) }
-            }
+            SlideToAnswer(
+                onAnswer = CallManager::answer,
+                onDecline = CallManager::decline,
+                modifier = Modifier.padding(horizontal = 32.dp)
+            )
         } else {
             BigCircleButton(Icons.Default.CallEnd, Rrp.Red, "Desligar", CallManager::hangUp)
         }
@@ -210,15 +212,6 @@ private fun ConferenceParticipantRow(name: String, onDrop: () -> Unit) {
         IconButton(onClick = onDrop) {
             Icon(Icons.Default.CallEnd, contentDescription = "Desligar $name", tint = Rrp.Red)
         }
-    }
-}
-
-@Composable
-private fun LabeledCircle(label: String, content: @Composable () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        content()
-        Spacer(Modifier.height(8.dp))
-        Text(label, color = Rrp.TextSecondary, fontSize = 13.sp)
     }
 }
 
