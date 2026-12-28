@@ -88,7 +88,8 @@ class VoiceConnectionService : ConnectionService() {
         // Ação: Atender (Abre o App principal e atende)
         val answerIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            action = "com.rrpsystems.rrphone.ACTION_ANSWER_CALL"
+            action = MainActivity.ACTION_ANSWER_CALL
+            putExtra(MainActivity.EXTRA_ANSWER_TICKET, CallManager.currentAnswerTicket())
         }
         val answerPendingIntent = PendingIntent.getActivity(
             this, 2,

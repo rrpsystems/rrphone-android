@@ -125,6 +125,7 @@ object CallManager {
     var currentVoiceConnection: VoiceConnection? = null
     private var appContext: Context? = null
 
+    private val answerTicket = AnswerTicket()
     private var activeCall: Call? = null        // chamada A, em primeiro plano
     private var heldCall: Call? = null          // estacionada, durante chamada em espera
     private var waitingCall: Call? = null       // segunda chamada tocando, ainda sem decisão
@@ -234,6 +235,15 @@ object CallManager {
             call.accept()
         }
     }
+
+    /** O botão "Atender" da notificação: vale uma vez, e só para a chamada que a criou. */
+    fun answerFromNotification(ticket: String?) {
+        if (answerTicket.redeem(ticket)) answer()
+        else Log.w(TAG, "Pedido de atender antigo ignorado: não é da chamada atual")
+    }
+
+    /** A senha que a notificação da chamada tocando leva no "Atender". */
+    fun currentAnswerTicket(): String? = answerTicket.peek()
 
     /** Recusar uma chamada recebida (a primeira; a em espera usa [declineWaitingCall]). */
     fun decline() {
@@ -574,6 +584,7 @@ object CallManager {
         parties[id(call)] = Party(name, number)
         tracks[id(call)] = track
         _hookMessage.value = ""
+        answerTicket.issue()
         startRinging()
         appContext?.let { TelecomHelper.startIncomingCall(it, number) }
     }
@@ -920,6 +931,7 @@ object CallManager {
      * atualização não abre a tela cheia, então a tela não acende mais.
      */
     private fun stopIncomingAlert() {
+        answerTicket.revoke()
         stopRinging()
         appContext?.let {
             (it.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(INCOMING_NOTIFICATION_ID)

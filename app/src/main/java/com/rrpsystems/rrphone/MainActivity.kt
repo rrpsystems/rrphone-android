@@ -2,7 +2,6 @@ package com.rrpsystems.rrphone
 
 import android.Manifest
 import android.app.NotificationManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -38,6 +37,9 @@ class MainActivity : ComponentActivity() {
         var isAppInForeground = false
         /** Abre o app na tela de chamada (chamada recebida em tela cheia). */
         const val ACTION_SHOW_CALL = "com.rrpsystems.rrphone.ACTION_SHOW_CALL"
+        /** Botão "Atender" da notificação; só vale com a senha da chamada tocando. */
+        const val ACTION_ANSWER_CALL = "com.rrpsystems.rrphone.ACTION_ANSWER_CALL"
+        const val EXTRA_ANSWER_TICKET = "answer_ticket"
     }
 
     // Microfone e notificações logo na primeira abertura: pedir só na hora de
@@ -82,11 +84,13 @@ class MainActivity : ComponentActivity() {
         handleCallIntent(intent)
     }
 
+    // O Android repete aqui o Intent antigo toda vez que recria a tela (girar o
+    // celular, processo encerrado): quem decide se ele ainda vale é a senha. A
+    // notificação sai junto com o toque, ao atender; tirá-la aqui apagaria a da
+    // chamada nova.
     private fun handleCallIntent(intent: Intent?) {
-        if (intent?.action == "com.rrpsystems.rrphone.ACTION_ANSWER_CALL") {
-            CallManager.answer()
-            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.cancel(CallManager.INCOMING_NOTIFICATION_ID)
+        if (intent?.action == ACTION_ANSWER_CALL) {
+            CallManager.answerFromNotification(intent.getStringExtra(EXTRA_ANSWER_TICKET))
         }
     }
 
