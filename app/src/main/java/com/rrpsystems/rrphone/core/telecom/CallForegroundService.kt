@@ -36,11 +36,20 @@ class CallForegroundService : Service() {
         private const val EXTRA_WHO = "who"
         private const val ACTION_HANG_UP = "com.rrpsystems.rrphone.ACTION_HANG_UP"
 
+        // O Android derruba o app se o serviço for parado entre o pedido de
+        // início e o startForeground: quem ligou desligando logo depois de
+        // atendido caía nisso. Com início pendente, quem para é o próprio
+        // serviço, já em primeiro plano. Tudo na thread principal.
+        private var pendingStarts = 0
+        private var wanted = false
+
         /** Inicia ou atualiza (quem está na linha). */
         fun start(context: Context, who: String) {
             val intent = Intent(context, CallForegroundService::class.java).putExtra(EXTRA_WHO, who)
+            wanted = true
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context, intent)
+                pendingStarts++
             } catch (e: Exception) {
                 // Ex.: app em segundo plano sem isenção. A chamada segue; só
                 // fica sem a proteção contra ser encerrada pelo sistema.
@@ -49,7 +58,8 @@ class CallForegroundService : Service() {
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, CallForegroundService::class.java))
+            wanted = false
+            if (pendingStarts == 0) context.stopService(Intent(context, CallForegroundService::class.java))
         }
     }
 
@@ -60,6 +70,7 @@ class CallForegroundService : Service() {
             CallManager.hangUp()
             return START_NOT_STICKY
         }
+        pendingStarts = (pendingStarts - 1).coerceAtLeast(0)
         val who = intent?.getStringExtra(EXTRA_WHO).orEmpty().ifBlank { "Chamada" }
         val notification = buildNotification(who)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -79,6 +90,11 @@ class CallForegroundService : Service() {
                 Log.e(TAG, "Falha ao iniciar o serviço da chamada", e2)
                 stopSelf()
             }
+        }
+        // A chamada acabou antes de o serviço subir.
+        if (!wanted && pendingStarts == 0) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
         return START_NOT_STICKY
     }
