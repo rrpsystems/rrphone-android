@@ -1,6 +1,6 @@
 package com.rrpsystems.rrphone.ui.components
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrpsystems.rrphone.ui.theme.Rrp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -57,16 +56,18 @@ fun slideResult(progress: Float): SlideResult = when {
  */
 @Composable
 fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, modifier: Modifier = Modifier) {
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val offset = remember { Animatable(0f) }
+    // Mudado na hora, a cada movimento do dedo: por corrotina, um gesto rápido era
+    // solto antes de a posição chegar, e a chamada não era atendida.
+    var offset by remember { mutableFloatStateOf(0f) }
+    suspend fun backToCenter() = animate(offset, 0f) { value, _ -> offset = value }
     var fired by remember { mutableStateOf(SlideResult.None) }
 
     // Recusada, a próxima da fila pode ocupar esta mesma tela: volta ao meio.
     LaunchedEffect(fired) {
         if (fired != SlideResult.None) {
             delay(1500)
-            offset.animateTo(0f)
+            backToCenter()
             fired = SlideResult.None
         }
     }
@@ -94,7 +95,7 @@ fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, modifier: Modifie
     ) {
         val knob = 72.dp
         val reach = with(LocalDensity.current) { ((maxWidth - knob) / 2 - 8.dp).toPx() }.coerceAtLeast(1f)
-        val progress = (offset.value / reach).coerceIn(-1f, 1f)
+        val progress = (offset / reach).coerceIn(-1f, 1f)
         val side = if (progress >= 0) Rrp.Green else Rrp.Red
         val armed = slideResult(progress)
 
@@ -122,7 +123,7 @@ fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, modifier: Modifie
         }
         Box(
             Modifier
-                .absoluteOffset { IntOffset(offset.value.roundToInt(), 0) }
+                .absoluteOffset { IntOffset(offset.roundToInt(), 0) }
                 .size(knob)
                 .clip(CircleShape)
                 .background(lerp(Color.White, side, (abs(progress) * 1.3f).coerceAtMost(1f)))
@@ -130,12 +131,12 @@ fun SlideToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, modifier: Modifie
                     orientation = Orientation.Horizontal,
                     enabled = fired == SlideResult.None,
                     state = rememberDraggableState { delta ->
-                        scope.launch { offset.snapTo((offset.value + delta).coerceIn(-reach, reach)) }
+                        offset = (offset + delta).coerceIn(-reach, reach)
                     },
                     onDragStopped = {
                         // Só ao soltar, e pela posição: um puxão rápido e curto não vale.
-                        val result = slideResult(offset.value / reach)
-                        if (result == SlideResult.None) offset.animateTo(0f) else fire(result)
+                        val result = slideResult(offset / reach)
+                        if (result == SlideResult.None) backToCenter() else fire(result)
                     }
                 ),
             contentAlignment = Alignment.Center
